@@ -15,18 +15,6 @@ def get_initial_state(
     grid: Grid,
     background: FlatSphericalBackground,
     collapse: bool,
-    ic_isotropic: bool,
-):
-    if ic_isotropic:
-        return get_initial_state_isotropic(grid, background, collapse)
-
-    return get_initial_state_areal_polar(grid, background, collapse)
-
-
-def get_initial_state_areal_polar(
-    grid: Grid,
-    background: FlatSphericalBackground,
-    collapse: bool,
 ):
     assert grid.NUM_VARS == 14, "NUM_VARS not correct for bssn + scalar field"    
     
@@ -48,7 +36,7 @@ def get_initial_state_areal_polar(
     # collapses to a BH, or a slightly smaller one which disperses, in columns r, alpha(r), a(r), u(r)
     file_name = "coll.csv" if collapse else "disp.csv"
     data = np.loadtxt(
-        "../source/initialdata/choptuik/areal_polar/" + file_name, delimiter=",", comments="#"
+        "../source/initialdata/choptuik/" + file_name, delimiter=",", comments="#"
     )
 
     R = data[:, 0]
@@ -112,56 +100,4 @@ def get_initial_state_areal_polar(
     # overwrite inner cells using parity under r -> - r
     grid.fill_inner_boundary(initial_state, [idx_lambdar])
             
-    return initial_state.reshape(-1)
-
-
-def get_initial_state_isotropic(
-    grid: Grid,
-    background: FlatSphericalBackground,
-    collapse: bool,
-):
-    assert grid.NUM_VARS == 14, "NUM_VARS not correct for bssn + scalar field"
-
-    # For readability
-    r = grid.r
-    dr = grid.min_dr
-    N = grid.num_points
-    NUM_VARS = grid.NUM_VARS
-
-    initial_state = np.zeros((NUM_VARS, N))
-    (
-        phi, hrr, htt, hpp,
-        K, arr, att, app,
-        lambdar, shiftr, br, lapse,
-        u, v
-    ) = initial_state
-
-    # Time symmetric data for the conformal factor phi and the field u, for a pulse which
-    # collapses to a BH, or a slightly smaller one which disperses, in columns r, phi(r), psi(r), u(r)
-    file_name = "coll.csv" if collapse else "disp.csv"
-    data = np.loadtxt(
-        "../source/initialdata/choptuik/isotropic/" + file_name, delimiter=",", comments="#"
-    )
-
-    R = data[:, 0]
-
-    assert np.max(np.abs(r)) < R[-1], "your grid extends beyond the data, use a smaller r_max!"
-    dR = np.min(R[1:] - R[:-1])
-    assert dR < dr, "your dr is smaller than the data, use fewer points!"
-    # find interpolating functions for the data, which are even in r
-    f_phi = interp1d(R, data[:,1], kind="cubic")
-    f_u   = interp1d(R, data[:,3], kind="cubic")
-
-    # set the (non zero) scalar field values
-    # the data use rho = (du/dr)^2 / (32 pi), so rescale u to the normalisation of ScalarMatter
-    u[:] = f_u(np.abs(r))
-
-    # the metric is conformally flat, and the lapse is initially one
-    phi[:] = f_phi(np.abs(r))
-    lapse.fill(1.0)
-    #lapse[:] = np.exp(-4.0*phi)  # optional, to pre collapse the lapse
-
-    # overwrite inner cells using parity under r -> - r
-    grid.fill_inner_boundary(initial_state)
-
     return initial_state.reshape(-1)
